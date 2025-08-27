@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Skye AI — Mobile</title>
+<meta name="description" content="Skye AI — mobile-friendly mock assistant demo (single-file)" />
+<style>
+  /* =====================================================
+     Design tokens (CSS variables)
+     ===================================================== */
+  :root{
+    /* Blues */
+    --blue-900: #071a3f;
+    --blue-700: #0f2b6b;
+    --blue-500: #1e63d6; /* primary */
+    --blue-300: #6fb1ff; /* accent */
+
+    /* Surface & text */
+    --bg: linear-gradient(180deg,var(--blue-900) 0%, rgba(14,33,71,0.85) 55%, rgba(14,33,71,0.70) 100%);
+    --surface: rgba(255,255,255,0.98);
+    --surface-glass: rgba(255,255,255,0.06);
+    --muted: rgba(255,255,255,0.8);
+
+    /* Layout */
+    --radius: 14px;
+    --gap: 14px;
+    --shadow: 0 10px 30px rgba(2,10,30,0.45);
+    --glass-shadow: 0 6px 18px rgba(2,10,30,0.28);
+
+    /* Motion */
+    --transition-fast: 150ms;
+    --transition-medium: 300ms;
+
+    /* Typography */
+    --font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+
+    /* Accessibility sizes */
+    --tap: 44px;
+    --icon-size: 22px;
+  }
+
+  /* Mobile first reset */
+  * {box-sizing: border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{height:100%; margin:0; font-family:var(--font-family); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;}
+  body{
+    background: var(--bg);
+    color: white;
+    min-height:100vh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden; /* prevent horizontal scroll */
+    display:flex;
+    flex-direction:column;
+    gap: var(--gap);
+  }
+
+  /* Utility */
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+  .icon{width:var(--icon-size);height:var(--icon-size);vertical-align:middle;fill:currentColor; display:inline-block}
+  .icon-xs{width:18px;height:18px}
+  button{background:none;border:0;color:inherit;font:inherit}
+  .btn {display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));backdrop-filter: blur(6px);box-shadow: var(--glass-shadow); cursor:pointer}
+  .btn:focus{outline:3px solid rgba(111,177,255,0.2); outline-offset:3px;}
+  a{color:inherit;text-decoration:none}
+
+  /* Top bar */
+  #topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:10px;
+    border-radius:calc(var(--radius) - 4px);
+    margin: 8px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+  }
+  #topbar .left, #topbar .center, #topbar .right {display:flex;align-items:center;gap:10px}
+  #hamburger{width:var(--tap);height:var(--tap);border-radius:10px; display:inline-flex; align-items:center; justify-content:center}
+  #cta-premium{padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,var(--blue-500),var(--blue-300)); color:white;font-weight:600; box-shadow:0 6px 18px rgba(30,99,214,0.25)}
+  #brand{font-weight:700; font-size:1rem; color:var(--surface); text-align:right; padding-right:6px}
+
+  /* Layout: drawer + main */
+  .layout{
+    display:flex;
+    gap:12px;
+    align-items:stretch;
+    flex:1;
+    overflow:hidden;
+    padding: 0 8px 8px;
+  }
+
+  /* Drawer (collapsible) */
+  #drawer{
+    width:88px; /* compact by default */
+    min-width:64px;
+    max-width:320px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:12px;
+    box-shadow: var(--glass-shadow);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    transition: width var(--transition-medium) ease;
+  }
+  #drawer.expanded{width:240px}
+  #drawer .search{
+    display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.02);padding:8px;border-radius:10px
+  }
+  #drawer input[type="search"]{border:0;background:transparent;color:var(--muted);outline: none; width:100%}
+  #drawer .nav{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  #drawer .nav button{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;color:var(--muted); text-align:left}
+  #drawer .nav button:focus{outline:3px solid rgba(111,177,255,0.12)}
+  #drawer .history{margin-top:6px;overflow:auto;padding-right:6px}
+
+  /* Main chat area */
+  #main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    min-width:0; /* important for overflow */
+  }
+  #quick-actions{
+    display:flex;
+    gap:12px;
+    overflow:auto;
+    padding-bottom:6px;
+  }
+  .qa{
+    min-width:72px;
+    min-height:72px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:8px;
+    padding:12px;
+    border-radius:14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.01));
+    box-shadow: var(--glass-shadow);
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    cursor:pointer;
+  }
+  .qa:active{transform:translateY(2px)}
+  .qa .icon{width:28px;height:28px}
+
+  #chat-container{
+    flex:1;
+    overflow:auto;
+    padding:8px;
+    border-radius:12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), transparent);
+  }
+
+  .message{
+    display:flex;
+    gap:10px;
+    margin-bottom:12px;
+    align-items:flex-end;
+  }
+  .message.assistant{flex-direction:row}
+  .message.user{flex-direction:row-reverse}
+  .avatar{
+    width:40px;height:40px;border-radius:10px;flex-shrink:0;background:linear-gradient(180deg,var(--blue-500),var(--blue-300));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;box-shadow:var(--glass-shadow)
+  }
+  .bubble{
+    max-width:78%;
+    padding:12px 14px;
+    border-radius:12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    color:var(--muted);
+    font-size:15px;
+    line-height:1.35;
+    position:relative;
+  }
+  .bubble.user-bubble{background:linear-gradient(180deg, rgba(30,99,214,0.95), rgba(30,99,214,0.85)); color:white}
+  .meta{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:rgba(255,255,255,0.6)}
+  .msg-actions{display:inline-flex;gap:8px; margin-left:8px; vertical-align:middle}
+  .icon-btn{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--muted)}
+  .icon-btn:focus{outline:3px solid rgba(255,255,255,0.06)}
+  .thumbnail{width:160px;height:96px;border-radius:10px;display:block;object-fit:cover;margin-top:8px;border:1px solid rgba(255,255,255,0.03)}
+
+  /* Input bar (sticky footer) */
+  #inputbar{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    padding:10px;
+    border-radius:14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    box-shadow: var(--shadow);
+  }
+  #inputbar .left, #inputbar .center, #inputbar .right{display:flex;align-items:center;gap:8px}
+  #inputbar textarea{flex:1;min-height:44px;max-height:120px;padding:10px;border-radius:10px;border:0;background:transparent;color:var(--muted);resize:none;outline:none}
+  #send{background:linear-gradient(90deg,var(--blue-500),var(--blue-300));color:white;padding:10px;border-radius:12px;box-shadow: 0 8px 20px rgba(30,99,214,0.18)}
+
+  /* small screens consider */
+  @media(min-width:760px){
+    body{padding:20px}
+    #drawer{width:260px}
+    #topbar{margin:0 0 8px 0}
+    .layout{padding:0}
+  }
+
+  /* Focus ring for interactive items */
+  [tabindex]:focus, button:focus, a:focus {outline-offset:3px}
+
+  /* transitions */
+  .anim {transition: transform var(--transition-medium) ease, opacity var(--transition-medium) ease}
+  .no-select {user-select:none}
+</style>
+</head>
+<body>
+  <!-- =====================================================
+       Inline SVG sprite (hidden) — contains icon symbols
+       Optional: For devs, these map to FontAwesome/Lucide equivalents (commented).
+       ===================================================== -->
+  <svg style="display:none" aria-hidden="true">
+    <!-- icon-hamburger (FA: fa-bars, Lucide: menu) -->
+    <symbol id="icon-hamburger" viewBox="0 0 24 24">
+      <path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+    </symbol>
+
+    <!-- icon-search (fa-search / lucide search) -->
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2" fill="none"/>
+    </symbol>
+
+    <!-- icon-plus (fa-plus-circle / lucide plus-circle) -->
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+      <path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- icon-library (fa-images / book) -->
+    <symbol id="icon-library" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="6" height="16" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <rect x="9" y="4" width="12" height="16" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <path d="M9 8h10M9 12h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- icon-history (clock) -->
+    <symbol id="icon-history" viewBox="0 0 24 24">
+      <path d="M21 12a9 9 0 1 1-2.4-6.12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+
+    <!-- icon-mic -->
+    <symbol id="icon-mic" viewBox="0 0 24 24">
+      <rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="2" fill="none"/>
+      <path d="M12 17v4M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- icon-send -->
+    <symbol id="icon-send" viewBox="0 0 24 24">
+      <path d="M22 2L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M22 2l-7 20  -4-9-9-4 20-7z" stroke="currentColor" stroke-width="0" fill="currentColor" opacity="0.08"/>
+    </symbol>
+
+    <!-- icon-image -->
+    <symbol id="icon-image" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <circle cx="8.5" cy="10.5" r="1.5" fill="currentColor"/>
+      <path d="M21 19l-6-6-5 5H21z" fill="currentColor" opacity="0.18"/>
+    </symbol>
+
+    <!-- icon-brainstorm (lightbulb + sparkles) -->
+    <symbol id="icon-brainstorm" viewBox="0 0 24 24">
+      <path d="M9 18h6M10 22h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M9 2c0 3-3 4-3 6a6 6 0 0 0 16 0c0-2-3-3-3-6-1.5 2.5-8.5 2.5-10 0z" stroke="currentColor" stroke-width="1.4" fill="none" />
+      <path d="M3 6l2-1M21 6l-2-1M18 3l1 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- icon-advice (speech bubble with star) -->
+    <symbol id="icon-advice" viewBox="0 0 24 24">
+      <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.4" fill="none"/>
+      <path d="M12 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z" fill="currentColor" opacity="0.14"/>
+    </symbol>
+
+    <!-- icon-more -->
+    <symbol id="icon-more" viewBox="0 0 24 24">
+      <circle cx="5" cy="12" r="1.6" fill="currentColor"/>
+      <circle cx="12" cy="12" r="1.6" fill="currentColor"/>
+      <circle cx="19" cy="12" r="1.6" fill="currentColor"/>
+    </symbol>
+
+    <!-- icon-crown -->
+    <symbol id="icon-crown" viewBox="0 0 24 24">
+      <path d="M2 17l4-10 5 6 5-6 4 10H2z" stroke="currentColor" stroke-width="1.2" fill="none"/>
+      <path d="M6 7v3M12 9v3M18 7v3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- icon-attach -->
+    <symbol id="icon-attach" viewBox="0 0 24 24">
+      <path d="M21 15v-6a6 6 0 0 0-12 0v6a4 4 0 1 0 8 0V9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </symbol>
+
+    <!-- icon-download -->
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <path d="M7 10l5 5 5-5M12 15V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </symbol>
+
+    <!-- icon-delete -->
+    <symbol id="icon-delete" viewBox="0 0 24 24">
+      <path d="M3 6h18M8 6v12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+      <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M9 6l1-2h4l1 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    </symbol>
+  </svg>
+
+  <!-- Top bar -->
+  <header id="topbar" role="banner" aria-label="Top bar">
+    <div class="left">
+      <button id="hamburger" class="btn" aria-label="Open navigation" title="Open navigation" aria-controls="drawer" aria-expanded="false">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-hamburger"></use></svg>
+      </button>
+    </div>
+
+    <div class="center">
+      <button id="cta-premium" aria-label="Subscribe to Premium" title="Subscribe to Premium">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-crown"></use></svg>
+        <span>Subscribe to Premium</span>
+      </button>
+    </div>
+
+    <div class="right" role="img" aria-label="App brand">
+      <div id="brand" title="Skye AI">Skye AI</div>
+    </div>
+  </header>
+
+  <div class="layout" role="main">
+    <!-- Navigation / Drawer -->
+    <aside id="drawer" aria-label="Navigation drawer">
+      <div class="search" role="search" aria-label="Search chats">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-search"></use></svg>
+        <input type="search" id="search" placeholder="Search" aria-label="Search chats" />
+      </div>
+
+      <nav class="nav" aria-label="Main actions">
+        <button id="new-chat" class="btn" aria-label="Start new chat" title="Start new chat">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-plus"></use></svg>
+          <span class="label">New Chat</span>
+        </button>
+
+        <button id="nav-library" class="btn" aria-label="Open library" title="Open library">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-library"></use></svg>
+          <span class="label">Library</span>
+        </button>
+      </nav>
+
+      <div class="history" aria-label="Chat history">
+        <h4 style="margin:6px 0 8px 4px;color:var(--muted);font-size:12px">History</h4>
+        <div id="history-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </aside>
+
+    <!-- Main chat -->
+    <section id="main" aria-label="Chat area">
+      <div id="quick-actions" aria-hidden="false">
+        <button class="qa" data-action="image" aria-label="Create Image">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-image"></use></svg>
+          <div style="font-size:12px">Create Image</div>
+        </button>
+        <button class="qa" data-action="brainstorm" aria-label="Brainstorm">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-brainstorm"></use></svg>
+          <div style="font-size:12px">Brainstorm</div>
+        </button>
+        <button class="qa" data-action="advice" aria-label="Get Advice">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-advice"></use></svg>
+          <div style="font-size:12px">Get Advice</div>
+        </button>
+        <button class="qa" data-action="more" aria-label="More">
+          <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-more"></use></svg>
+          <div style="font-size:12px">More</div>
+        </button>
+      </div>
+
+      <div id="chat-container" aria-live="polite" aria-atomic="false" tabindex="0"></div>
+    </section>
+  </div>
+
+  <!-- Input bar (sticky) -->
+  <footer id="inputbar" role="contentinfo" aria-label="Chat input">
+    <div class="left">
+      <label for="file-input" class="icon-btn" id="attach" aria-label="Attach file" title="Attach file" role="button" tabindex="0">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-attach"></use></svg>
+      </label>
+      <input id="file-input" type="file" accept="image/*" style="display:none" />
+      <button id="mic" class="icon-btn" aria-label="Start voice input" title="Start voice input">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-mic"></use></svg>
+      </button>
+    </div>
+
+    <div class="center" style="flex:1">
+      <textarea id="prompt" placeholder="Ask Skye... (tap to type)" aria-label="Message input" rows="1"></textarea>
+    </div>
+
+    <div class="right">
+      <button id="send" aria-label="Send message" title="Send message">
+        <svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-send"></use></svg>
+      </button>
+    </div>
+  </footer>
+
+<script>
+/*
+  Skye AI Single-file app
+  - Persists state to localStorage under 'skye_state_v1'
+  - Exposes behavior functions:
+      createNewChat()
+      generateImageFromPrompt(prompt)
+      startVoiceInput()
+      simulateAssistantResponse(prompt)
+  - To replace mocks: swap simulateAssistantResponse & generateImageFromPrompt
+*/
+
+/* -------------------
+   Storage & State
+   ------------------- */
+const STORAGE_KEY = 'skye_state_v1';
+
+const defaultState = {
+  chats: [
+    {
+      id: genId(),
+      title: "Welcome",
+      messages: [
+        { id: genId(), role: 'assistant', text: "Hi — I'm Skye. Ask me anything or tap a quick action to get started.", createdAt: Date.now() }
+      ],
+      createdAt: Date.now()
+    }
+  ],
+  currentChatId: null, // will be set to the first chat on load
+};
+
+let state = loadState();
+if(!state) {
+  state = defaultState;
+  state.currentChatId = state.chats[0].id;
+  saveState();
+}
+
+/* -------------------
+   DOM references
+   ------------------- */
+const drawer = document.getElementById('drawer');
+const hamburger = document.getElementById('hamburger');
+const newChatBtn = document.getElementById('new-chat');
+const historyList = document.getElementById('history-list');
+const chatContainer = document.getElementById('chat-container');
+const promptEl = document.getElementById('prompt');
+const sendBtn = document.getElementById('send');
+const micBtn = document.getElementById('mic');
+const fileInput = document.getElementById('file-input');
+const quickActions = document.getElementById('quick-actions');
+const searchInput = document.getElementById('search');
+
+/* -------------------
+   Boot / Render
+   ------------------- */
+renderHistory();
+renderChat(state.currentChatId);
+
+/* -------------------
+   Event wiring
+   ------------------- */
+hamburger.addEventListener('click', toggleDrawer);
+newChatBtn.addEventListener('click', () => createNewChat());
+sendBtn.addEventListener('click', onSend);
+promptEl.addEventListener('keydown', onPromptKeyDown);
+micBtn.addEventListener('click', startVoiceInput);
+fileInput.addEventListener('change', onFileAttach);
+quickActions.addEventListener('click', onQuickAction);
+searchInput.addEventListener('input', onSearch);
+
+/* -------------------
+   Functions: State
+   ------------------- */
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){
+    console.warn('Could not load state:', e);
+    return null;
+  }
+}
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    console.error('Failed to save state', e);
+  }
+}
+function genId(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,10); }
+
+/* -------------------
+   Drawer behavior
+   ------------------- */
+function toggleDrawer(){
+  const expanded = drawer.classList.toggle('expanded');
+  hamburger.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+/* -------------------
+   Chat & History rendering
+   ------------------- */
+function renderHistory(filter=''){
+  historyList.innerHTML = '';
+  const chats = state.chats.filter(c => c.title.toLowerCase().includes(filter.toLowerCase()) || (c.messages && c.messages.some(m => (m.text||'').toLowerCase().includes(filter.toLowerCase()))));
+  chats.forEach(c => {
+    const row = document.createElement('button');
+    row.className = 'btn';
+    row.style.justifyContent='flex-start';
+    row.dataset.chatId = c.id;
+    row.innerHTML = `<svg class="icon-xs" role="img" aria-hidden="true"><use xlink:href="#icon-history"></use></svg>
+                     <div style="display:flex;flex-direction:column;align-items:flex-start">
+                       <div style="font-weight:600;color:var(--surface);font-size:13px">${escapeHtml(c.title)}</div>
+                       <div style="font-size:12px;color:rgba(255,255,255,0.6)">${escapeHtml(getLastText(c) || '')}</div>
+                     </div>`;
+    row.addEventListener('click', ()=> { state.currentChatId = c.id; saveState(); renderChat(c.id); });
+    historyList.appendChild(row);
+  });
+}
+
+function renderChat(chatId){
+  const chat = state.chats.find(c => c.id === chatId) || state.chats[0];
+  if(!chat) return;
+  state.currentChatId = chat.id;
+  saveState();
+
+  chatContainer.innerHTML = '';
+  chat.messages.forEach(m => {
+    const msg = renderMessage(m);
+    chatContainer.appendChild(msg);
+  });
+
+  // scroll to bottom
+  setTimeout(()=> chatContainer.scrollTop = chatContainer.scrollHeight, 50);
+}
+
+function renderMessage(m){
+  const wrapper = document.createElement('div');
+  wrapper.className = 'message ' + (m.role === 'user' ? 'user' : 'assistant');
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.setAttribute('aria-hidden','true');
+  avatar.textContent = (m.role === 'user') ? 'You' : 'S';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (m.role === 'user' ? 'user-bubble' : '');
+  bubble.setAttribute('data-msg-id', m.id);
+
+  if(m.type === 'image'){
+    // image item (thumbnail)
+    const title = document.createElement('div');
+    title.textContent = m.text || 'Generated image';
+    bubble.appendChild(title);
+
+    const img = document.createElement('img');
+    img.className = 'thumbnail';
+    img.alt = m.text || 'Generated image';
+    img.src = m.dataUrl;
+    bubble.appendChild(img);
+  } else {
+    bubble.textContent = m.text;
+  }
+
+  // meta / actions row
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const time = document.createElement('div');
+  time.textContent = new Date(m.createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  meta.appendChild(time);
+
+  // actions: copy, download (if image), delete
+  const actions = document.createElement('span');
+  actions.className = 'msg-actions';
+  // copy
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'icon-btn';
+  copyBtn.title = 'Copy';
+  copyBtn.ariaLabel = 'Copy message';
+  copyBtn.innerHTML = `<svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-send"></use></svg>`;
+  copyBtn.addEventListener('click', ()=> {
+    navigator.clipboard?.writeText(m.text || '').then(()=> flash('Copied'));
+  });
+  actions.appendChild(copyBtn);
+
+  // download for images
+  if(m.type === 'image'){
+    const dl = document.createElement('button');
+    dl.className = 'icon-btn';
+    dl.title = 'Download image';
+    dl.innerHTML = `<svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-download"></use></svg>`;
+    dl.addEventListener('click', ()=> {
+      downloadDataUrl(m.dataUrl, (m.text || 'skye-image') + '.svg');
+    });
+    actions.appendChild(dl);
+  }
+
+  // delete
+  const del = document.createElement('button');
+  del.className = 'icon-btn';
+  del.title = 'Delete message';
+  del.innerHTML = `<svg class="icon" role="img" aria-hidden="true"><use xlink:href="#icon-delete"></use></svg>`;
+  del.addEventListener('click', ()=> { deleteMessage(m.id); });
+  actions.appendChild(del);
+
+  meta.appendChild(actions);
+  bubble.appendChild(meta);
+
+  wrapper.appendChild(avatar);
+  wrapper.appendChild(bubble);
+  return wrapper;
+}
+
+/* -------------------
+   Message operations
+   ------------------- */
+function addMessageToCurrent(msg){
+  const chat = state.chats.find(c => c.id === state.currentChatId);
+  if(!chat) return;
+  chat.messages.push(msg);
+  saveState();
+  // append to DOM
+  const el = renderMessage(msg);
+  chatContainer.appendChild(el);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function deleteMessage(messageId){
+  const chat = state.chats.find(c => c.id === state.currentChatId);
+  if(!chat) return;
+  chat.messages = chat.messages.filter(m => m.id !== messageId);
+  saveState();
+  renderChat(chat.id);
+}
+
+/* -------------------
+   Actions: new chat, quick actions
+   ------------------- */
+function createNewChat(){
+  const chat = {
+    id: genId('chat'),
+    title: 'New chat',
+    messages: [{ id: genId(), role:'assistant', text: "New chat created. Ask me anything!", createdAt: Date.now() }],
+    createdAt: Date.now()
+  };
+  state.chats.unshift(chat);
+  state.currentChatId = chat.id;
+  saveState();
+  renderHistory();
+  renderChat(chat.id);
+}
+
+function onQuickAction(e){
+  const button = e.target.closest('.qa');
+  if(!button) return;
+  const action = button.dataset.action;
+  if(action === 'image'){
+    // prefill prompt and generate image
+    promptEl.value = 'Generate a dreamy blue gradient illustration of a sky with subtle tech motifs';
+    generateImageFromPrompt(promptEl.value);
+  } else if(action === 'brainstorm'){
+    promptEl.value = 'Brainstorm 5 app names for an AI personal assistant for productivity';
+    onSend();
+  } else if(action === 'advice'){
+    promptEl.value = 'Give me quick advice on staying focused while building a dApp';
+    onSend();
+  } else {
+    flash('Action: ' + action);
+  }
+}
+
+/* -------------------
+   Input handling
+   ------------------- */
+function onSend(){
+  const text = (promptEl.value || '').trim();
+  if(!text) return flash('Type a message first');
+  const userMsg = { id: genId('m'), role: 'user', text, createdAt: Date.now() };
+  addMessageToCurrent(userMsg);
+  promptEl.value = '';
+  // Simulate assistant response
+  simulateAssistantResponse(text).then(resp => {
+    addMessageToCurrent(resp);
+    renderHistory();
+  });
+}
+
+function onPromptKeyDown(e){
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    onSend();
+  }
+}
+
+/* -------------------
+   Voice & file attach (mock)
+   ------------------- */
+function startVoiceInput(){
+  // Mock: start voice input; in a real implementation use Web Speech API
+  flash('Voice input started (mock). Recording for 4s...');
+  micBtn.classList.add('active');
+  // Mock: after 3s set a transcribed text and send
+  setTimeout(()=>{
+    const transcript = 'This is a mocked voice transcription for demo';
+    promptEl.value = transcript;
+    flash('Voice input complete (mock). Press send to submit.');
+    micBtn.classList.remove('active');
+  }, 3000);
+}
+
+function onFileAttach(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const dataUrl = ev.target.result;
+    const imageMsg = { id: genId('m'), role: 'user', type: 'image', text: file.name, dataUrl, createdAt: Date.now() };
+    addMessageToCurrent(imageMsg);
+    // Simulate assistant reply to the image
+    simulateAssistantResponse('Analyzing uploaded image...').then(resp => addMessageToCurrent(resp));
+  };
+  reader.readAsDataURL(file);
+}
+
+/* -------------------
+   Image generation (mock)
+   ------------------- */
+function generateImageFromPrompt(prompt){
+  // Public signature required.
+  // In production replace this function with real API call to image generation service.
+  const userMsg = { id: genId('m'), role:'user', text: prompt, createdAt: Date.now() };
+  addMessageToCurrent(userMsg);
+  // Create a mock image (SVG data URL) with centered icon-image
+  mockGenerateImageDataUrl(prompt).then(dataUrl => {
+    const imageMsg = { id: genId('m'), role:'assistant', type: 'image', text: prompt, dataUrl, createdAt: Date.now() };
+    addMessageToCurrent(imageMsg);
+    renderHistory();
+  });
+}
+
+/* Mock helper to generate a small SVG data URL */
+function mockGenerateImageDataUrl(prompt){
+  return new Promise(resolve => {
+    // Small SVG with icon-image centered and prompt text as title
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="800" height="500">
+        <defs>
+          <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stop-color="#1e63d6"/>
+            <stop offset="1" stop-color="#6fb1ff"/>
+          </linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#g)"/>
+        <g transform="translate(400,250) scale(1)">
+          <g transform="translate(-36,-36)" fill="#fff" opacity="0.95">
+            <!-- small representation of icon-image -->
+            <rect x="0" y="0" width="72" height="48" rx="6" fill="#fff" opacity="0.12"/>
+            <circle cx="14" cy="14" r="4" fill="#fff" opacity="0.9"/>
+            <path d="M72 48 L36 14 L0 48z" fill="#fff" opacity="0.06"/>
+          </g>
+        </g>
+        <text x="50%" y="92%" font-size="18" font-family="Inter, Arial" text-anchor="middle" fill="rgba(255,255,255,0.9)">${escapeXml(prompt.slice(0,80))}</text>
+      </svg>
+    `;
+    const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    // simulate delay
+    setTimeout(()=> resolve(dataUrl), 900); // slightly shorter delay for images
+  });
+}
+
+/* -------------------
+   Assistant simulation (mock)
+   ------------------- */
+function simulateAssistantResponse(prompt){
+  // Public signature required. Replace with real assistant api call here.
+  // For demo we return a friendly simple response after simulated delay.
+  const replyText = assistantMockReply(prompt);
+  const createdAt = Date.now();
+  return new Promise(resolve => {
+    // simulate thinking delay
+    const delay = 700 + Math.min(1800, prompt.length * 12);
+    setTimeout(()=> {
+      resolve({ id: genId('m'), role: 'assistant', text: replyText, createdAt });
+    }, delay);
+  });
+}
+
+function assistantMockReply(prompt){
+  // Very simple heuristics to vary responses: image prompt vs question vs short
+  const p = prompt.toLowerCase();
+  if(p.includes('image') || p.includes('generate') || p.includes('illustration')) {
+    return 'I created an image based on your prompt. Tap the thumbnail to download.';
+  }
+  if(p.endsWith('?')) {
+    return 'Good question — here\'s a concise answer: ' + summarizePrompt(p);
+  }
+  if(p.includes('brainstorm')){
+    return 'Here are 5 quick name ideas: SkyeMate, SkyePilot, SkyeSpark, SkyNote, SkyeFlow.';
+  }
+  return 'Here are a few helpful points:\n• ' + summarizePrompt(p) + '\n• Need more details? Ask follow-ups.';
+}
+
+function summarizePrompt(p){
+  // tiny mock summarizer
+  return p.split(' ').slice(0,10).join(' ') + (p.split(' ').length > 10 ? '...' : '');
+}
+
+/* -------------------
+   Helpers: download, flash, escape
+   ------------------- */
+function downloadDataUrl(dataUrl, filename){
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename || 'download';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function flash(text){
+  // minimal UX hint: use aria-live region later; for now simple alert-free pill
+  const el = document.createElement('div');
+  el.textContent = text;
+  Object.assign(el.style, {position:'fixed',left:'50%',transform:'translateX(-50%)',bottom:'90px',background:'rgba(0,0,0,0.5)',color:'#fff',padding:'8px 12px',borderRadius:'999px',zIndex:9999});
+  document.body.appendChild(el);
+  setTimeout(()=> el.style.opacity = '0', 1600);
+  setTimeout(()=> el.remove(), 2000);
+}
+
+function downloadBlob(content, fileName, mimeType='text/plain'){
+  const blob = new Blob([content], {type: mimeType});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=> URL.revokeObjectURL(url), 1000);
+}
+
+function escapeHtml(s){
+  if(!s) return '';
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeXml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* -------------------
+   Search filter
+   ------------------- */
+function onSearch(e){
+  const q = e.target.value || '';
+  renderHistory(q);
+}
+
+/* -------------------
+   Delete helpers & utils
+   ------------------- */
+function getLastText(chat){
+  if(!chat || !chat.messages || chat.messages.length===0) return '';
+  const last = chat.messages[chat.messages.length -1];
+  return (last.text || (last.type === 'image' ? 'Image' : ''));
+}
+
+/* -------------------
+   Additional public function signatures (as required)
+   - createNewChat
+   - generateImageFromPrompt(prompt)
+   - startVoiceInput()
+   - simulateAssistantResponse(prompt)
+   ------------------- */
+
+window.createNewChat = createNewChat;
+window.generateImageFromPrompt = generateImageFromPrompt;
+window.startVoiceInput = startVoiceInput;
+window.simulateAssistantResponse = simulateAssistantResponse;
+
+/* -------------------
+   When user navigates away or reload, save state
+   ------------------- */
+window.addEventListener('beforeunload', ()=> saveState());
+
+/* =========================
+   END of app
+   ========================= */
+</script>
+</body>
+</html>
